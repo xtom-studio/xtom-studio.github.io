@@ -471,11 +471,8 @@ function showcase(visual, opts) {
   const reset = () => { paused = false; ui.paused(false); };
   const startIntro = () => { reset(); if (!intro) { startTour(); return; } state = 'intro'; t0 = performance.now(); visual.classList.remove('touring'); opts.stopTour && opts.stopTour(); };
   const startTour = () => { state = 'tour'; t0 = performance.now(); visual.classList.add('touring'); opts.startTour && opts.startTour(); };
-  let lastDraw = 0;
   const tick = now => {
     raf = 0; if (!visible) return;
-    if (root.classList.contains('is-scrolling') && now - lastDraw < 50) { raf = requestAnimationFrame(tick); return; }
-    lastDraw = now;
     try {
       const el = Math.max(0, now - t0);
       if (state === 'intro') { const [ctx, w, h] = fit(intro); opts.intro(ctx, w, h, el); if (el > opts.introLen) startTour(); }
@@ -937,7 +934,7 @@ const Part3D = (() => {
       tc.fillStyle = '#ECF1F7'; tc.beginPath(); tc.arc(oo[0], oo[1], 2.4, 0, 7); tc.fill();
     }
   }
-  const loop = now => { raf = 0; if (!visible) return; if (now - last > 30 && !root.classList.contains('is-scrolling')) { draw(now); last = now; } if (motionOK) raf = requestAnimationFrame(loop); };
+  const loop = now => { raf = 0; if (!visible) return; if (now - last > 30) { draw(now); last = now; } if (motionOK) raf = requestAnimationFrame(loop); };
   new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible && !raf) raf = requestAnimationFrame(loop); }).observe(cv);
   return { redraw() { draw(performance.now()); } };
 })();

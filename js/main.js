@@ -59,12 +59,9 @@ let docH = 1, rulerH = 0, rulerOn = false;
 const measure = () => { docH = Math.max(1, document.documentElement.scrollHeight - innerHeight); rulerOn = !!(ruler && ruler.offsetParent !== null); rulerH = rulerOn ? ruler.clientHeight - 30 : 0; };
 measure(); addEventListener('resize', measure); addEventListener('load', measure);
 if ('ResizeObserver' in window) new ResizeObserver(measure).observe(document.body);
-let scrollIdle = 0;
 function onScroll() {
   const y = window.scrollY, max = docH;
   if (film) film.style.transform = `translate3d(0,${(-((y * 0.12) % 40)).toFixed(2)}px,0)`;
-  if (!root.classList.contains('is-scrolling')) root.classList.add('is-scrolling');
-  clearTimeout(scrollIdle); scrollIdle = setTimeout(() => root.classList.remove('is-scrolling'), 160);
   if (rulerOn) {
     const p = clamp(y / max), h = rulerH;
     rulerMark.style.transform = `translate3d(0,${(p * h).toFixed(1)}px,0)`;
@@ -199,10 +196,10 @@ if (hasGsap && !reduced) {
     svgEls.forEach(n => n.setAttribute('pathLength', '1'));
     el.classList.add('drawing');
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('drawn')));
-    setTimeout(() => { el.classList.remove('drawing', 'drawn'); svgEls.forEach(n => n.removeAttribute('pathLength')); }, 2000);
+    setTimeout(() => { el.classList.remove('drawing', 'drawn'); svgEls.forEach(n => n.removeAttribute('pathLength')); }, 1000);
   };
   gsap.set('.detail', { opacity: 0, y: 30 });
-  ST.batch('.detail', { start: 'top 88%', once: true, onEnter: b => { gsap.to(b, { opacity: 1, y: 0, duration: 1.1, ease: 'expo.out', stagger: 0.09, overwrite: true }); b.forEach((el, i) => setTimeout(() => drawIn(el), 120 + i * 90)); } });
+  ST.batch('.detail', { start: 'top 98%', once: true, onEnter: b => { gsap.to(b, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out', stagger: 0.06, overwrite: true }); b.forEach((el, i) => setTimeout(() => drawIn(el), i * 60)); } });
   // the price is revised to zero
   const price = $('.price');
   if (price) {
