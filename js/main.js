@@ -159,16 +159,38 @@ function splitWords(el) {
   $$('.w', el).forEach(w => w.setAttribute('aria-hidden', 'true'));
 }
 
+/* one-shot entrances can never strand content: each registers here, fires on its trigger,
+   and a sweep forces anything already in or above the view to its final state */
+const pending = new Map();
+const later = (el, fn) => { pending.set(el, fn); };
+const fire = (el, instant) => { const fn = pending.get(el); if (!fn) return false; pending.delete(el); fn(!!instant); return true; };
+function sweep() {
+  for (const el of [...pending.keys()]) {
+    const r = el.getBoundingClientRect();
+    if (r.top < innerHeight * 0.96 && (r.width || r.height)) fire(el, r.bottom < 0);
+  }
+}
+let sweepT = 0;
+addEventListener('scroll', () => { if (!sweepT) sweepT = setTimeout(() => { sweepT = 0; sweep(); }, 220); }, { passive: true });
+addEventListener('load', () => setTimeout(sweep, 400));
+addEventListener('hashchange', () => setTimeout(sweep, 1600));
+setInterval(() => { if (pending.size) sweep(); }, 1500);
+
 if (hasGsap && !reduced) {
   // section cut lines draw across before anything else on the sheet
   $$('.sheet-sec').forEach(sec => {
-    const cut = $('.cut', sec);
-    if (cut) gsap.from(cut, { scaleX: 0, duration: 1.5, ease: 'expo.inOut', scrollTrigger: { trigger: sec, start: 'top 92%', once: true } });
+    const cut = $('.cut', sec); if (!cut) return;
+    gsap.set(cut, { scaleX: 0 });
+    later(cut, instant => instant ? gsap.set(cut, { scaleX: 1 }) : gsap.to(cut, { scaleX: 1, duration: 1.5, ease: 'expo.inOut' }));
+    ST.create({ trigger: sec, start: 'top 92%', once: true, onEnter: () => fire(cut) });
   });
   // headings rise word by word out of their own line slot
   $$('[data-split]').forEach(h => {
     splitWords(h);
-    gsap.from($$('.w > span', h), { yPercent: 112, duration: 1.15, ease: 'expo.out', stagger: 0.045, delay: 0.15, scrollTrigger: { trigger: h, start: 'top 88%', once: true } });
+    const spans = $$('.w > span', h);
+    gsap.set(spans, { yPercent: 112 });
+    later(h, instant => instant ? gsap.set(spans, { yPercent: 0 }) : gsap.to(spans, { yPercent: 0, duration: 1.15, ease: 'expo.out', stagger: 0.045, delay: 0.1 }));
+    ST.create({ trigger: h, start: 'top 90%', once: true, onEnter: () => fire(h) });
   });
   // the statement fills in at reading pace
   const stm = $('[data-fill]');
@@ -189,7 +211,8 @@ if (hasGsap && !reduced) {
   // blocks surface in order
   const reveal = '.sec-head p, .vm > div, .bom caption, .bom tbody tr, .revs tbody tr, .open-note, .pledges li, .founder-copy p, .inspector, .contact-lede, .addr, .contact .actions, .topics li, .foot-tb';
   gsap.set(reveal, { opacity: 0, y: 26 });
-  ST.batch(reveal, { start: 'top 90%', once: true, onEnter: b => gsap.to(b, { opacity: 1, y: 0, duration: 1.1, ease: 'expo.out', stagger: 0.07, overwrite: true }) });
+  $$(reveal).forEach(el => later(el, instant => instant ? gsap.set(el, { opacity: 1, y: 0 }) : gsap.to(el, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', overwrite: true })));
+  ST.batch(reveal, { start: 'top 92%', once: true, onEnter: b => { const go = b.filter(el => pending.delete(el)); gsap.to(go, { opacity: 1, y: 0, duration: 1.1, ease: 'expo.out', stagger: 0.07, overwrite: true }); } });
   // detail views: frame first, then their linework draws, then it runs
   const drawIn = el => {
     const svgEls = $$('.dg .ln', el).filter(n => !n.classList.contains('profile'));
@@ -199,16 +222,18 @@ if (hasGsap && !reduced) {
     setTimeout(() => { el.classList.remove('drawing', 'drawn'); svgEls.forEach(n => n.removeAttribute('pathLength')); }, 1000);
   };
   gsap.set('.detail', { opacity: 0, y: 30 });
-  ST.batch('.detail', { start: 'top 98%', once: true, onEnter: b => { gsap.to(b, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out', stagger: 0.06, overwrite: true }); b.forEach((el, i) => setTimeout(() => drawIn(el), i * 60)); } });
+  $$('.detail').forEach(el => later(el, instant => { if (instant) { gsap.set(el, { opacity: 1, y: 0 }); return; } gsap.to(el, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out', overwrite: true }); drawIn(el); }));
+  ST.batch('.detail', { start: 'top 98%', once: true, onEnter: b => { const go = b.filter(el => pending.delete(el)); gsap.to(go, { opacity: 1, y: 0, duration: 0.9, ease: 'expo.out', stagger: 0.06, overwrite: true }); go.forEach((el, i) => setTimeout(() => drawIn(el), i * 60)); } });
   // the price is revised to zero
   const price = $('.price');
   if (price) {
     const strike = $('.strike path', price), nw = $('.new', price), note = $('.rev-note', price);
     gsap.set(strike, { '--strike': 1 }); gsap.set(nw, { opacity: 0, yPercent: 18 }); gsap.set(note, { opacity: 0 });
-    gsap.timeline({ scrollTrigger: { trigger: price, start: 'top 78%', once: true } })
-      .to(strike, { '--strike': 0, duration: 0.9, ease: 'power2.inOut' }, 0.2)
-      .to(nw, { opacity: 1, yPercent: 0, duration: 1.2, ease: 'expo.out' }, 0.75)
-      .to(note, { opacity: 1, duration: 0.6 }, 1.25);
+    later(price, instant => {
+      if (instant) { gsap.set(strike, { '--strike': 0 }); gsap.set(nw, { opacity: 1, yPercent: 0 }); gsap.set(note, { opacity: 1 }); return; }
+      gsap.timeline().to(strike, { '--strike': 0, duration: 0.9, ease: 'power2.inOut' }, 0.2).to(nw, { opacity: 1, yPercent: 0, duration: 1.2, ease: 'expo.out' }, 0.75).to(note, { opacity: 1, duration: 0.6 }, 1.25);
+    });
+    ST.create({ trigger: price, start: 'top 80%', once: true, onEnter: () => fire(price) });
   }
 }
 
@@ -264,9 +289,15 @@ if (createSeabed) {
 if (hasGsap && !reduced) {
   $$('.app').forEach(app => {
     const vis = $('.app-visual', app), body = $('.app-body', app);
-    gsap.fromTo(vis, { clipPath: 'inset(12% 9% 12% 9%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.3, ease: 'expo.out', clearProps: 'clipPath', scrollTrigger: { trigger: app, start: 'top 80%', once: true } });
-    gsap.fromTo($$(':scope > canvas, :scope > .tour', vis), { scale: 1.1 }, { scale: 1, duration: 1.6, ease: 'expo.out', clearProps: 'transform', scrollTrigger: { trigger: app, start: 'top 80%', once: true } });
-    gsap.from($$(':scope > *', body), { y: 24, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: app, start: 'top 70%', once: true } });
+    const inner = $$(':scope > canvas, :scope > .tour', vis), parts = $$(':scope > *', body);
+    gsap.set(vis, { clipPath: 'inset(12% 9% 12% 9%)' }); gsap.set(inner, { scale: 1.1 }); gsap.set(parts, { y: 24, opacity: 0 });
+    later(app, instant => {
+      if (instant) { gsap.set(vis, { clearProps: 'clipPath' }); gsap.set(inner, { clearProps: 'transform' }); gsap.set(parts, { y: 0, opacity: 1 }); return; }
+      gsap.to(vis, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.3, ease: 'expo.out', clearProps: 'clipPath' });
+      gsap.to(inner, { scale: 1, duration: 1.6, ease: 'expo.out', clearProps: 'transform' });
+      gsap.to(parts, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.07, delay: 0.15 });
+    });
+    ST.create({ trigger: app, start: 'top 82%', once: true, onEnter: () => fire(app) });
   });
 }
 
@@ -278,7 +309,11 @@ function setupArchive() {
   if (!canPin) {
     workSec.classList.add('no-pin');
     archive.addEventListener('scroll', () => arcBar.style.setProperty('--arc', (archive.scrollLeft / Math.max(1, archive.scrollWidth - archive.clientWidth)).toFixed(3)), { passive: true });
-    if (hasGsap && !reduced) { gsap.set('.arc', { opacity: 0, y: 26 }); ST.batch('.arc', { start: 'top 92%', once: true, onEnter: b => gsap.to(b, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08 }) }); }
+    if (hasGsap && !reduced) {
+      gsap.set('.arc', { opacity: 0, y: 26 });
+      $$('.arc').forEach(el => later(el, instant => instant ? gsap.set(el, { opacity: 1, y: 0 }) : gsap.to(el, { opacity: 1, y: 0, duration: 1, ease: 'expo.out' })));
+      ST.batch('.arc', { start: 'top 94%', once: true, onEnter: b => { const go = b.filter(el => pending.delete(el)); gsap.to(go, { opacity: 1, y: 0, duration: 1, ease: 'expo.out', stagger: 0.08 }); } });
+    }
     return;
   }
   const dist = () => Math.max(0, track.scrollWidth - archive.clientWidth);

@@ -786,7 +786,7 @@ canvas.seabed{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer
 /* ---------- performance: smooth scrolling at 60 to 120 Hz ---------- */
 .lenis.lenis-stopped{overflow:hidden}
 /* each drawing animates on its own layer, so its motion never repaints the panel around it */
-.dg-wrap{will-change:transform;contain:paint;transform:translateZ(0)}
+.dg-wrap{contain:paint}
 .viewport .part3d,.sig{will-change:transform}
 .scene,.m2-canvas,canvas.seabed{will-change:transform}
 .app-visual,.detail,.arc{contain:layout paint}

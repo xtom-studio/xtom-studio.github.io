@@ -227,9 +227,10 @@ function createHull(canvas, { reduced = false, dragEl = canvas } = {}) {
   let pr = 0, ema = 8, slowFor = 0, fastFor = 0;
   function adapt(dtMs) {
     ema += (dtMs - ema) * 0.08;
-    if (ema > 19) { slowFor += dtMs; fastFor = 0; } else if (ema < 11) { fastFor += dtMs; slowFor = 0; } else { slowFor = fastFor = 0; }
-    if (slowFor > 900 && pr > 0.75) { pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); slowFor = 0; }
-    else if (fastFor > 4000 && pr < prMax()) { pr = Math.min(prMax(), pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); fastFor = 0; }
+    if (ema > 26) { slowFor += dtMs; fastFor = 0; } else if (ema < 18) { fastFor += dtMs; slowFor = 0; } else { slowFor = fastFor = 0; }
+    const floor = Math.min(1, prMax());
+    if (slowFor > 2500 && pr > floor) { pr = Math.max(floor, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); slowFor = 0; }
+    else if (fastFor > 1200 && pr < prMax()) { pr = Math.min(prMax(), pr + 0.25); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); fastFor = 0; }
   }
 
 

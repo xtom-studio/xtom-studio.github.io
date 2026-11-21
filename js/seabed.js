@@ -92,7 +92,7 @@ function createSeabed(cv, host, { place = null, seed = 0 } = {}) {
   let ctx, w = 0, h = 0, cell = 14, cols = 0, rows = 0, bump, val, isl = null, styles = [], hiRGB = '79,227,160';
   const ptr = { x: -999, y: -999, tx: -999, ty: -999, a: 0, ta: 0 };
   const pings = []; let lastUser = -1e9, lastAmbient = 0, shineT = -1;
-  let born = 0, visible = false, raf = 0, last = 0, interval = 1000 / 30, slow = 0, scrolling = 0;
+  let born = 0, visible = false, raf = 0, last = 0, interval = 1000 / 30, slow = 0;
 
   function restyle() {
     styles = [];
@@ -201,14 +201,13 @@ function createSeabed(cv, host, { place = null, seed = 0 } = {}) {
     const ac = isl ? [isl.cx, isl.cy] : [w * 0.62, h * 0.5];
     if (anim && t > 2.6 && now - lastUser > 9000 && now - lastAmbient > 7000) { lastAmbient = now; ping(ac[0], ac[1], false); }
   }
-  addEventListener('scroll', () => { scrolling = performance.now(); }, { passive: true });
   function loop(now) {
     raf = 0; if (!visible || document.hidden) return;
-    if (now - scrolling > 180 && now - last >= interval - 1) {
+    if (now - last >= interval - 1) {
       const t0 = performance.now(); render(now); last = now;
       const dt = performance.now() - t0; slow = slow * 0.9 + dt * 0.1;
       const busy = ptr.a > 0.02 || ptr.ta > 0 || pings.length > 0;
-      interval = slow > 6 ? 1000 / 15 : busy ? 1000 / 30 : 1000 / 15;
+      interval = slow > 9 ? 1000 / 20 : busy ? 1000 / 30 : 1000 / 24;
     }
     if (!reduced()) raf = requestAnimationFrame(loop);
   }
